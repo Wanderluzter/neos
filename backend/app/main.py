@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 
@@ -15,20 +16,27 @@ from .sources import seed_if_empty  # noqa: E402
 from .verifier import process_pending  # noqa: E402
 from .watches import create_watch, delete_watch, get_hits, list_watches, mark_read, match_watches  # noqa: E402
 
-app = FastAPI(title="NewsVerify MVP")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Roda quando o processo (ou a instância da função, na Vercel) sobe.
+    init_db()
+    seed_if_empty()
+    yield
+
+
+app = FastAPI(title="NewsVerify MVP", lifespan=lifespan)
+
+# Na Vercel o frontend chama a API no mesmo domínio, sem CORS. FRONTEND_ORIGIN
+# aceita várias origens separadas por vírgula para quem roda os dois separados.
+_origins = [o.strip() for o in os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")],
+    allow_origins=_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup():
-    init_db()
-    seed_if_empty()
 
 
 class NewsOut(BaseModel):

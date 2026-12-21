@@ -13,7 +13,10 @@ import type {
   WatchHit,
 } from "./types";
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000";
+// Na Vercel o frontend e a API ficam no mesmo domínio (a API em /api), então o
+// padrão em produção é usar caminhos relativos. Em `npm run dev` sem .env, o
+// padrão continua sendo o backend local na porta 8000.
+const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? "http://localhost:8000" : "");
 
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {

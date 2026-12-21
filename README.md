@@ -38,3 +38,26 @@ npm run dev
 ```
 
 Abra http://localhost:5173 e clique em **Atualizar notícias** para coletar e classificar. Sem a `OPENROUTER_API_KEY`, a coleta funciona, mas a classificação e a busca de fontes falham.
+
+## Publicar na Vercel
+
+O repositório está configurado como um projeto da Vercel com dois serviços (`vercel.json` na raiz):
+
+- **frontend** (`frontend/`, Vite): recebe todo o tráfego público que não começa com `/api/`.
+- **backend** (`backend/`, FastAPI, entrada `app.main:app`): recebe `/api/*`. O caminho chega inteiro ao FastAPI, então as rotas continuam em `/api/...`.
+
+O navegador chama a API no mesmo domínio, por isso o frontend usa caminhos relativos em produção e não precisa de `VITE_API_BASE`. Nenhum serviço chama o outro pelo servidor, então não há bindings.
+
+Na Vercel:
+
+1. Importe o repositório e deixe a raiz do projeto na raiz do repo (onde está o `vercel.json`).
+2. Em **Environment Variables**, coloque `OPENROUTER_API_KEY` (e, se quiser, `OPENROUTER_MODEL`). Sem a chave, a coleta funciona e a classificação falha.
+3. Faça o deploy.
+
+Limitações de rodar assim:
+
+- **O banco é temporário.** Na Vercel só `/tmp` aceita escrita, e ele some quando a instância da função é reciclada; instâncias diferentes não compartilham o banco. Serve para demonstração. Para guardar dados, troque o SQLite por um banco gerenciado.
+- **"Atualizar notícias" é demorado.** A coleta baixa o texto de cada matéria e a classificação chama o LLM uma vez por notícia. O backend tem até 300 segundos por requisição; com muitas fontes ligadas, a rodada pode passar disso.
+- **Qualquer visitante pode usar a chave da OpenRouter** se ela estiver configurada num deploy público, porque a API não tem login. Cada "Atualizar notícias" e cada busca de fontes gasta créditos.
+
+Para testar localmente do mesmo jeito que na Vercel: `vercel dev` na raiz.

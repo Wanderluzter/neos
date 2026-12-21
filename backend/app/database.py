@@ -2,7 +2,12 @@ import os
 import sqlite3
 from contextlib import contextmanager
 
-DATABASE_PATH = os.getenv("DATABASE_PATH", "./news.db")
+# Na Vercel só /tmp aceita escrita, e ele é apagado quando a instância da função
+# é reciclada: o banco ali serve para demonstração, não guarda dados de forma
+# permanente. Para dados que duram, aponte DATABASE_PATH para outro lugar ou
+# troque o SQLite por um banco gerenciado.
+_DEFAULT_PATH = "/tmp/news.db" if os.getenv("VERCEL") else "./news.db"
+DATABASE_PATH = os.getenv("DATABASE_PATH", _DEFAULT_PATH)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS news (
