@@ -5,11 +5,22 @@ import { AlertsView } from "./components/AlertsView";
 import { CalendarView } from "./components/CalendarView";
 import { DashboardView } from "./components/DashboardView";
 import { FeedView } from "./components/FeedView";
+import { SectionHead } from "./components/SectionHead";
 import { SourcesView } from "./components/SourcesView";
+import { Ticker } from "./components/Ticker";
 import type { FilterOptions, NewsItem, StatsResponse } from "./types";
+import { useTheme } from "./useTheme";
 import "./app.css";
 
 type Tab = "feed" | "dashboard" | "calendar" | "sources" | "alerts";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "feed", label: "Primeira página" },
+  { id: "dashboard", label: "Análise" },
+  { id: "calendar", label: "Calendário" },
+  { id: "sources", label: "Fontes" },
+  { id: "alerts", label: "Alertas" },
+];
 
 function App() {
   const [tab, setTab] = useState<Tab>("feed");
@@ -22,6 +33,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [lastRun, setLastRun] = useState<string | null>(null);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const { theme, toggle: toggleTheme } = useTheme();
 
   const load = useCallback(async (activeFilters: NewsFilters) => {
     setLoading(true);
@@ -86,70 +98,130 @@ function App() {
 
   const dateLabel = new Date().toLocaleDateString("pt-BR", {
     weekday: "long",
-    day: "2-digit",
+    day: "numeric",
     month: "long",
+    year: "numeric",
   });
+
+  const filtersActive = Object.values(filters).some(Boolean);
 
   return (
     <div className="page">
+      <div className="folio">
+        <div className="folio__group">
+          <span>{dateLabel}</span>
+          <span className="folio__sep" aria-hidden="true" />
+          <span>Edição digital</span>
+        </div>
+        <div className="folio__group">
+          {stats && <span>{stats.total} matérias no arquivo</span>}
+          <button
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Mudar para o modo claro" : "Mudar para o modo escuro"}
+          >
+            {theme === "dark" ? "☀ Claro" : "☾ Escuro"}
+          </button>
+        </div>
+      </div>
+
       <header className="masthead">
-        <div className="masthead__row">
-          <div>
-            <p className="masthead__eyebrow">Edição de {dateLabel}</p>
-            <h1 className="masthead__title">NewsVerify</h1>
-            <p className="masthead__subtitle">
-              Coleta, classificação e triagem de verificação — atualizado sob demanda.
-            </p>
+        <p className="masthead__eyebrow">Coleta · Classificação · Triagem</p>
+        <h1 className="masthead__title">NewsVerify</h1>
+        <p className="masthead__subtitle">
+          As notícias do dia, lidas por um LLM: resumo, assunto, tom e um carimbo dizendo se a matéria traz
+          elementos que dá para checar.
+        </p>
+        <div className="masthead__bar">
+          <div className="masthead__status" role="status" aria-live="polite">
+            {running && (
+              <span>
+                <span className="press-dot" aria-hidden="true" />
+                Rodando a apuração: coletando os feeds e classificando cada matéria…
+              </span>
+            )}
+            {!running && error && <p className="masthead__error">{error}</p>}
+            {!running && !error && lastRun && <p className="masthead__runinfo">{lastRun}</p>}
+            {!running && !error && !lastRun && <span>Atualizado sob demanda.</span>}
           </div>
           <button className="btn btn--primary" onClick={handleRun} disabled={running}>
             {running ? "Apurando…" : "Atualizar notícias"}
           </button>
         </div>
-        {lastRun && <p className="masthead__runinfo">{lastRun}</p>}
-        {error && <p className="masthead__error">{error}</p>}
       </header>
 
+      {!filtersActive && <Ticker items={items} />}
+
       <nav className="tabs" aria-label="Seções">
-        <button className={`tab ${tab === "feed" ? "tab--active" : ""}`} onClick={() => setTab("feed")}>
-          Feed
-        </button>
-        <button className={`tab ${tab === "dashboard" ? "tab--active" : ""}`} onClick={() => setTab("dashboard")}>
-          Dashboard
-        </button>
-        <button className={`tab ${tab === "calendar" ? "tab--active" : ""}`} onClick={() => setTab("calendar")}>
-          Calendário
-        </button>
-        <button className={`tab ${tab === "sources" ? "tab--active" : ""}`} onClick={() => setTab("sources")}>
-          Fontes
-        </button>
-        <button className={`tab ${tab === "alerts" ? "tab--active" : ""}`} onClick={() => setTab("alerts")}>
-          Alertas
-          {unreadAlerts > 0 && <span className="tab__badge">{unreadAlerts}</span>}
-        </button>
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            className={`tab ${tab === id ? "tab--active" : ""}`}
+            onClick={() => setTab(id)}
+            aria-current={tab === id ? "page" : undefined}
+          >
+            {label}
+            {id === "alerts" && unreadAlerts > 0 && (
+              <span className="tab__badge" aria-label={`${unreadAlerts} novas`}>
+                {unreadAlerts}
+              </span>
+            )}
+          </button>
+        ))}
       </nav>
 
-      {tab === "feed" && (
-        <FeedView
-          items={items}
-          loading={loading}
-          filterOptions={filterOptions}
-          filters={filters}
-          onChangeFilters={setFilters}
-        />
-      )}
-      {tab === "dashboard" && (
-        <DashboardView
-          stats={stats}
-          items={items}
-          loading={loading}
-          filterOptions={filterOptions}
-          filters={filters}
-          onChangeFilters={setFilters}
-        />
-      )}
-      {tab === "calendar" && <CalendarView />}
-      {tab === "sources" && <SourcesView />}
-      {tab === "alerts" && <AlertsView />}
+      <div key={tab} className="ink-in">
+        {tab === "feed" && (
+          <FeedView
+            items={items}
+            loading={loading}
+            filterOptions={filterOptions}
+            filters={filters}
+            onChangeFilters={setFilters}
+            onRun={handleRun}
+            running={running}
+          />
+        )}
+        {tab === "dashboard" && (
+          <>
+            <SectionHead title="Análise" note="clique numa barra para filtrar" />
+            <DashboardView
+              stats={stats}
+              items={items}
+              loading={loading}
+              filterOptions={filterOptions}
+              filters={filters}
+              onChangeFilters={setFilters}
+            />
+          </>
+        )}
+        {tab === "calendar" && (
+          <>
+            <SectionHead title="Calendário" note="escolha um dia para ver o resumo" />
+            <CalendarView />
+          </>
+        )}
+        {tab === "sources" && (
+          <>
+            <SectionHead title="Fontes" />
+            <SourcesView />
+          </>
+        )}
+        {tab === "alerts" && (
+          <>
+            <SectionHead title="Alertas" />
+            <AlertsView />
+          </>
+        )}
+      </div>
+
+      <footer className="colophon">
+        <span>
+          Triagem automática de apoio, não é checagem de fatos: "verificável" quer dizer que a matéria cita fontes
+          ou dados que dá para conferir.
+        </span>
+        <span>NewsVerify · FastAPI, React e OpenRouter</span>
+      </footer>
     </div>
   );
 }
